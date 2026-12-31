@@ -213,10 +213,10 @@ def main() -> None:
     runner = root / "Tools" / "sim" / "mujoco_runner.py"
     scene = root / "Tools" / "sim" / "scene_arm.xml"
 
-    p_app = subprocess.Popen([str(sim_app), "--port", "9870"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    p_app = subprocess.Popen([str(sim_app), "--port", "9872"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     p_run = None
     try:
-        wait_port("127.0.0.1", 9870)
+        wait_port("127.0.0.1", 9872)
         p_run = subprocess.Popen(
             [sys.executable, str(runner), "--scene", str(scene), "--viewer", "none", "--ctrl-port", str(args.port)],
             stdout=subprocess.DEVNULL,

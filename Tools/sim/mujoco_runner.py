@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Minimal lockstep MuJoCo runner for ApprenticeF1.
 
-Speaks the line-based ASCII protocol defined in Sim/sim_proto.h over TCP 9870,
+Speaks the line-based ASCII protocol defined in Sim/sim_proto.h over TCP 9872,
 and exposes a lightweight TCP JSON-line control socket on port 9871 for cli.py.
 """
 
@@ -353,7 +353,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scene", type=Path, required=True, help="Path to MuJoCo XML scene")
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=9870)
+    ap.add_argument("--port", type=int, default=9872)
     ap.add_argument("--ctrl-host", default="127.0.0.1")
     ap.add_argument("--ctrl-port", type=int, default=9871)
     ap.add_argument("--ticks", type=int, default=5, help="RTOS ticks (ms) per lockstep step")

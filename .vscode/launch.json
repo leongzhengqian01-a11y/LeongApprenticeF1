@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/build/sim_app",
-      "args": ["--port", "9870"],
+      "args": ["--port", "9872"],
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false,
       "MIMode": "gdb",

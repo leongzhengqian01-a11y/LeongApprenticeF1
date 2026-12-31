@@ -46,10 +46,13 @@ jobs:
       - name: Install headless MuJoCo dependencies
         run: pip install "numpy>=1.24" "mujoco>=3.0"
 
+      - name: Run Task 1 safety check
+        run: python3 Tools/sim/check_task1.py --spawn
+
       - name: Run 1s headless lockstep smoke test
         run: |
           set -euo pipefail
-          ./build/sim_app --port 9870 > /tmp/sim_app.log 2>&1 &
+          ./build/sim_app --port 9872 > /tmp/sim_app.log 2>&1 &
           SIM_PID=$!
           trap 'kill "$SIM_PID" 2>/dev/null || true' EXIT
 
@@ -58,12 +61,12 @@ jobs:
           deadline = time.monotonic() + 5.0
           while time.monotonic() < deadline:
               try:
-                  with socket.create_connection(("127.0.0.1", 9870), timeout=0.5):
+                  with socket.create_connection(("127.0.0.1", 9872), timeout=0.5):
                       break
               except OSError:
                   time.sleep(0.1)
           else:
-              raise SystemExit("sim_app failed to bind TCP 9870")
+              raise SystemExit("sim_app failed to bind TCP 9872")
           PY
 
           python3 Tools/sim/mujoco_runner.py \

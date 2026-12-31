@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SIM_BRIDGE_DEFAULT_PORT 9870U
+#define SIM_BRIDGE_DEFAULT_PORT 9872U
 
 typedef struct {
     void (*on_step_in)(const SimProto_StepIn_t* in, void* ctx);
@@ -15,7 +15,7 @@ typedef struct {
 } SimBridge_Callbacks_t;
 
 typedef struct {
-    uint16_t              port; /* 0 -> SIM_BRIDGE_DEFAULT_PORT (9870) */
+    uint16_t              port; /* 0 -> SIM_BRIDGE_DEFAULT_PORT (9872) */
     SimBridge_Callbacks_t cb;
 } SimBridge_Config_t;
 

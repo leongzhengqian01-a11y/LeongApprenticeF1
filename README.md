@@ -79,9 +79,9 @@ In **VS Code**, opening the folder automatically gives you:
   
 | Tool | Protocol & Port | Notes |
 |---|---|---|
-| `sim_app` ↔ `mujoco_runner.py` | **TCP `9870`** | Lockstep physics bridge |
+| `sim_app` ↔ `mujoco_runner.py` | **TCP `9872`** | Lockstep physics bridge |
 | `cli.py` → `mujoco_runner.py` | **TCP `9871`** | Interactive buttons, CLI commands, and disturbances |
-| Telemetry bridge → **PlotJuggler** | **UDP `9872`** | Change PlotJuggler's UDP Server port from `9870` to `9872` to avoid confusion |
+| Telemetry bridge → **PlotJuggler** | **UDP `9872`** | Change PlotJuggler's UDP Server port from `9872` to `9872` to avoid confusion |
 | Browser 3D Viewer (`--viewer viser`) | **HTTP `8080`** | Open `http://localhost:8080` in your browser |
   
 ---
