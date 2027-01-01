@@ -51,6 +51,12 @@ static Servo_t s_arm;
 static Encoder_t s_encoder;
 static Ema_t s_velocity_ema;
 
+/* Latest encoder angle: written by TelemetryTask, read by MotionTask */
+static volatile float s_encoder_angle_deg = 0.0f;
+
+#define STALE_CMD_DELTA_DEG    10.0f
+#define STALE_MOVE_DELTA_DEG    0.5f
+#define STALE_TIMEOUT_MS      200U
 static osThreadId_t s_motion_thread = NULL;
 
 /* Safety event flags */
@@ -118,6 +124,12 @@ static void MotionTask(void* arg) {
     bool limit_seen = false;
     uint32_t limit_seen_ms = 0U;
 
+        bool stale_active = false;
+    bool mismatch = false;
+    uint32_t mismatch_since_ms = 0U;
+    float ref_angle_deg = 0.0f;
+    float ref_cmd_deg = ARM_SAFE_ANGLE;
+
     for (;;) {
         uint32_t now = osKernelGetTickCount();
 
@@ -160,23 +172,48 @@ static void MotionTask(void* arg) {
         bool raw_cycle = (GPIOExt_ReadPin(BTN_CYCLE_PORT, BTN_CYCLE_PIN) != 0U);
         bool cycle_pressed = Debounce_Update(&cycle_btn, raw_cycle, now);
 
-        if (cycle_pressed && !limit_active && events == 0U) {
-            if (overspeed_active) {
-                overspeed_active = false; /* first press only acknowledges */
+                if (cycle_pressed && !limit_active && events == 0U) {
+            if (overspeed_active || stale_active) {
+                overspeed_active = false;   /* first press only acknowledges */
+                stale_active = false;
+                mismatch = false;
+                ref_angle_deg = s_encoder_angle_deg;
+                ref_cmd_deg = prof.current;
             } else {
                 step = (uint8_t)((step + 1U) % NUM_WAYPOINTS);
                 Profiler_SetTarget(&prof, k_waypoints_deg[step]);
             }
         }
 
-        safety_active = limit_active || overspeed_active;
+    
+
+        float cmd_deg = Profiler_Update(&prof, dt);
+
+                float angle_deg = s_encoder_angle_deg;
+
+        if (fabsf(angle_deg - ref_angle_deg) > STALE_MOVE_DELTA_DEG) {
+            ref_angle_deg = angle_deg;      /* encoder is alive */
+            ref_cmd_deg = cmd_deg;
+            mismatch = false;
+        } else if (fabsf(cmd_deg - ref_cmd_deg) > STALE_CMD_DELTA_DEG) {
+            if (!mismatch) {
+                mismatch = true;
+                mismatch_since_ms = now;
+            } else if (!stale_active && (now - mismatch_since_ms) >= STALE_TIMEOUT_MS) {
+                stale_active = true;
+                step = 0U;
+                Profiler_SetTarget(&prof, ARM_SAFE_ANGLE);
+            }
+        } else {
+            mismatch = false;
+        }
+
+                safety_active = limit_active || overspeed_active || stale_active;
         if (safety_active) {
             GPIOExt_SetPin(LED_SAFETY_PORT, LED_SAFETY_PIN);
         } else {
             GPIOExt_ClearPin(LED_SAFETY_PORT, LED_SAFETY_PIN);
         }
-
-        float cmd_deg = Profiler_Update(&prof, dt);
 
         /* Only MotionTask controls the servo */
         Servo_SetAngle(&s_arm, cmd_deg);
@@ -186,7 +223,6 @@ static void MotionTask(void* arg) {
     }
 }
 
-/* TelemetryTask: encoder reading, EMA and overspeed detection */
 /* TelemetryTask: encoder reading, EMA and overspeed detection */
 static void TelemetryTask(void* arg) {
     (void)arg;
@@ -203,6 +239,7 @@ static void TelemetryTask(void* arg) {
 
         if (Encoder_Update(&s_encoder, dt_s)) {
             values[0] = Encoder_GetAngleDeg(&s_encoder);
+                        s_encoder_angle_deg = values[0];
             values[1] = Encoder_GetVelocityDegS(&s_encoder);
 
             (void)Ema_Update(&s_velocity_ema, values[1]);
