@@ -4,6 +4,10 @@
 #include "servo.h"
 #include "stm32f1xx_hal.h"
 #include "cmsis_os2.h"
+#include "encoder.h"
+#include "telemetry.h"
+#include "uart_tx.h"
+#include "ema.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -33,7 +37,11 @@ static const float k_waypoints_deg[] = { 0.0f, 45.0f, 80.0f, -80.0f };
 
 /* Shared hardware handles */
 static TIM_HandleTypeDef s_htim2 = { .Instance = TIM2 };
-static Servo_t           s_arm;
+static TIM_HandleTypeDef s_htim3 = { .Instance = TIM3 };
+
+static Servo_t s_arm;
+static Encoder_t s_encoder;
+static Ema_t s_velocity_ema;
 static osThreadId_t      s_motion_thread = NULL;
 
 #define SAFETY_TRIP_FLAG   (1U << 0)
@@ -136,6 +144,45 @@ static void MotionTask(void* arg) {
     }
 }
 
+/*Reads encoder data and sends it to plotjuggler*/
+static void TelemetryTask(void* arg) {
+    (void)arg;
+
+    uint8_t frame[TELEMETRY_FRAME_SIZE(3U)];
+    float values[3];
+
+    uint32_t last_tick = osKernelGetTickCount();
+
+    for (;;) {
+        uint32_t now = osKernelGetTickCount();
+        float dt_s = (float)(now - last_tick) / 1000.0f;
+        last_tick = now;
+
+        if (Encoder_Update(&s_encoder, dt_s)) {
+            values[0] = Encoder_GetAngleDeg(&s_encoder);
+            values[1] = Encoder_GetVelocityDegS(&s_encoder);
+            
+            (void)Ema_Update(&s_velocity_ema, 
+                values[1]);
+                values[2] = Ema_GetOutputDegS(&s_velocity_ema);
+
+            size_t frame_len = Telemetry_PackFrame(
+                frame,
+                sizeof(frame),
+                now,
+                values,
+                3U
+            );
+
+            if (frame_len > 0U) {
+                UART_SendBytes(NULL, frame, (uint16_t)frame_len);
+            }
+        }
+
+        (void)osDelay(10U);
+    }
+}
+
 static void SafetyTask(void* arg) {
     (void)arg;
 
@@ -192,10 +239,24 @@ static const osThreadAttr_t s_safety_attr = {
     .priority   = (osPriority_t)(osPriorityAboveNormal),
 };
 
+static const osThreadAttr_t s_telemetry_attr = {
+    .name       = "TelemetryTask",
+    .stack_size = 1024U,
+    .priority   = osPriorityBelowNormal,
+};
+
 void App_Init(void) {
     Servo_Init(&s_arm, &s_htim2, TIM_CHANNEL_1);
+
     GPIOExt_ClearPin(LED_ACTIVE_PORT, LED_ACTIVE_PIN);
     GPIOExt_ClearPin(LED_SAFETY_PORT, LED_SAFETY_PIN);
+
+    (void)Ema_Init(&s_velocity_ema, 0.2f);
+    bool encoder_ok = Encoder_Init(&s_encoder, &s_htim3);
+
+if (encoder_ok) {
+    (void)osThreadNew(TelemetryTask, NULL, &s_telemetry_attr);
+}
 
     s_motion_thread = osThreadNew(MotionTask, NULL, &s_motion_attr);
     (void)osThreadNew(SafetyTask, NULL, &s_safety_attr);
