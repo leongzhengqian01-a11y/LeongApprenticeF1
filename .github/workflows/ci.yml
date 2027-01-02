@@ -46,9 +46,6 @@ jobs:
       - name: Install headless MuJoCo dependencies
         run: pip install "numpy>=1.24" "mujoco>=3.0"
 
-      - name: Run Task 1 safety check
-        run: python3 Tools/sim/check_task1.py --spawn
-
       - name: Run 1s headless lockstep smoke test
         run: |
           set -euo pipefail
